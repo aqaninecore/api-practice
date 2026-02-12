@@ -1,0 +1,16 @@
+{
+	"name": "api-practice",
+	"version": "1.0.0",
+	"description": "",
+	"license": "ISC",
+	"author": "",
+	"main": "index.js",
+	"scripts": {
+		"test": "echo \"Error: no test specified\" && exit 1"
+	},
+	"dependencies": {
+		"@types/jest": "^30.0.0",
+		"axios": "^1.13.4",
+		"jest": "^30.2.0"
+	}
+}
