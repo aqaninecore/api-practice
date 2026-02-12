@@ -96,3 +96,5 @@ const books = [
 		website: 'https://leanpub.com/understandinges6/read',
 	},
 ]
+
+module.exports = { books }

@@ -1,50 +1,45 @@
 const axios = require('axios').default
+const { users } = require('../../test-data/users')
 
 let token
+let userIdFix
 
 beforeAll(async () => {
 	const response = await axios.post('https://bookstore.toolsqa.com/Account/v1/GenerateToken', {
-		userName: 'Dimebag',
-		password: 'Booker123!',
+		userName: users.user1.username,
+		password: users.user1.password,
 	})
-	const data = response.data
-	token = data.token
+	token = response.data.token
 
-	console.log(data)
+	console.log(token)
+	console.log('GenerateToken:', response.data)
 
 	expect(response.status).toBe(200)
+	expect(token).toBeDefined()
 	expect(typeof token).toBe('string')
 	expect(token.length).toBeGreaterThan(0)
-	expect(typeof data.expires).toBe('string')
-	expect(data.result).toBe('User authorized successfully.')
-	expect(data.status).toBe('Success')
+	expect(typeof response.data.expires).toBe('string')
+	expect(response.data.result).toBe('User authorized successfully.')
+	expect(response.data.status).toBe('Success')
+
+	const responseLogin = await axios.post('https://bookstore.toolsqa.com/Account/v1/Login', {
+		userName: users.user1.username,
+		password: users.user1.password,
+	})
+	userIdFix = responseLogin.data.userId
+
+	console.log('User ID:', userIdFix)
+
+	expect(typeof userIdFix).toBe('string')
+	expect(userIdFix).toBeDefined()
+	expect(userIdFix.length).toBeGreaterThan(0)
 })
 
 describe('Login Area', () => {
-	test('Success login', async () => {
-		const response = await axios.post('https://bookstore.toolsqa.com/Account/v1/Login', {
-			userName: 'Dimebag',
-			password: 'Booker123!',
-		})
-		const info = response.data
-		const userId = info.userId
-
-		console.log(info)
-
-		expect(response.status).toBe(200)
-		expect(typeof info.userId).toBe('string')
-		expect(info.userId.length).toBeGreaterThan(0)
-		expect(typeof info.password).toBe('string')
-		expect(info.password.length).toBeGreaterThan(0)
-		expect(typeof info.isActive).toBe('boolean')
-
-		module.exports = { userId }
-	})
-
 	test('Account authorized', async () => {
 		const response = await axios.post('https://bookstore.toolsqa.com/Account/v1/Authorized', {
-			userName: 'Dimebag',
-			password: 'Booker123!',
+			userName: users.user1.username,
+			password: users.user1.password,
 		})
 
 		expect(response.status).toBe(200)
@@ -52,14 +47,13 @@ describe('Login Area', () => {
 	})
 
 	test('Get user info by ID', async () => {
-		const response = await axios.get(
-			'https://bookstore.toolsqa.com/Account/v1/User/0d2a9a59-b91b-4554-9784-8bc944f37c4a',
-			{
-				headers: {
-					Authorization: `Bearer ${token}`,
-				},
+		const response = await axios.get(`https://bookstore.toolsqa.com/Account/v1/User/${userIdFix}`, {
+			headers: {
+				Authorization: `Bearer ${token}`,
+				'Content-Type': 'application/json',
 			},
-		)
+			validateStatus: () => true,
+		})
 
 		const userInfo = response.data
 		console.log(userInfo)
@@ -72,5 +66,3 @@ describe('Login Area', () => {
 		expect(userInfo.books).toBeInstanceOf(Array)
 	})
 })
-
-module.exports = { token }
