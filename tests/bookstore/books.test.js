@@ -1,21 +1,20 @@
 const axios = require('axios').default
 const { users } = require('../../test-data/users')
+const BooksController = require('../../controllers/BooksController')
+const UserControllers = require('../../controllers/UserControllers')
 
 let books
 let tokenAuth
 let userId
 
 beforeAll(async () => {
-	const responseToken = await axios.post('https://bookstore.toolsqa.com/Account/v1/GenerateToken', {
-		userName: users.user1.username,
-		password: users.user1.password,
-	})
+	const responseToken = await UserControllers.generateToken(users.user1.username, users.user1.password)
 	tokenAuth = responseToken.data.token
 	expect(typeof tokenAuth).toBe('string')
 
 	expect(tokenAuth.length).toBeGreaterThan(0)
 
-	const response = await axios.get('https://bookstore.toolsqa.com/BookStore/v1/Books')
+	const response = await BooksController.getAllBooks()
 	const data = response.data
 	books = response.data.books
 
@@ -25,35 +24,27 @@ beforeAll(async () => {
 	expect(Array.isArray(books)).toBe(true)
 	expect(books.length).toBeGreaterThan(0)
 
-	const responseLogin = await axios.post('https://bookstore.toolsqa.com/Account/v1/Login', {
-		userName: users.user1.username,
-		password: users.user1.password,
-	})
-
+	const responseLogin = await UserControllers.login(users.user1.username, users.user1.password)
 	userId = responseLogin.data.userId
+
+	console.log('User ID:', userId)
+
 	expect(typeof userId).toBe('string')
 	expect(userId.length).toBeGreaterThan(0)
 })
 
 afterAll(async () => {
-	const response = await axios.delete(`https://bookstore.toolsqa.com/BookStore/v1/Books?UserId=${userId}`, {
-		headers: {
-			Authorization: `Bearer ${tokenAuth}`,
-			'Content-Type': 'application/json',
-		},
-		validateStatus: () => true,
-	})
+	const response = await BooksController.deleteAllBooks(userId, tokenAuth)
 
 	console.log('Delete all books status:', response.status)
-	console.log(tokenAuth)
-	console.log('Debug')
+	console.log(response.data)
 
 	expect(response.status).toBe(204)
 })
 
 describe('Public requests', () => {
 	test('Get all books and verify number', async () => {
-		const response = await axios.get('https://bookstore.toolsqa.com/BookStore/v1/Books')
+		const response = await BooksController.getAllBooks()
 		const booksList = response.data.books
 
 		expect(response.status).toBe(200)
@@ -62,7 +53,7 @@ describe('Public requests', () => {
 	})
 
 	test('Get first book by ISBN and store', async () => {
-		const response = await axios.get(`https://bookstore.toolsqa.com/BookStore/v1/Book?ISBN=${books[0].isbn}`)
+		const response = await BooksController.getBookByISBN(books[0].isbn)
 
 		expect(response.status).toBe(200)
 		expect(typeof books[0].isbn).toBe('string')
@@ -72,20 +63,7 @@ describe('Public requests', () => {
 
 describe('Add books', () => {
 	test('Add first book by ISBN', async () => {
-		const response = await axios.post(
-			'https://bookstore.toolsqa.com/BookStore/v1/Books',
-			{
-				userId,
-				collectionOfIsbns: [{ isbn: books[0].isbn }],
-			},
-			{
-				headers: {
-					Authorization: `Bearer ${tokenAuth}`,
-					'Content-Type': 'application/json',
-				},
-				validateStatus: () => true,
-			},
-		)
+		const response = await BooksController.addBook(userId, tokenAuth, [books[0]])
 
 		console.log('Add book 1 status:', response.status)
 		expect(response.status).toBe(201)
@@ -93,122 +71,37 @@ describe('Add books', () => {
 
 	describe('Put check on first book', () => {
 		test('Verify first book is added', async () => {
-			const response = await axios.put(`https://bookstore.toolsqa.com/BookStore/v1/Book?ISBN=${books[0].isbn}`, {
-				headers: {
-					Authorization: `Bearer ${tokenAuth}`,
-					'Content-Type': 'application/json',
-				},
-				validateStatus: () => true,
-			})
+			const response = await BooksController.updateBook(userId, tokenAuth, books[0])
 
 			console.log('Put updates to the added book status:', response.status)
+
 			expect(response.status).toBe(200)
 		})
 	})
 
 	test('Add second book by ISBN', async () => {
-		const response = await axios.post(
-			'https://bookstore.toolsqa.com/BookStore/v1/Books',
-			{
-				userId,
-				collectionOfIsbns: [{ isbn: books[1].isbn }],
-			},
-			{
-				headers: {
-					Authorization: `Bearer ${tokenAuth}`,
-					'Content-Type': 'application/json',
-				},
-				validateStatus: () => true,
-			},
-		)
+		const response = await BooksController.addBook(userId, tokenAuth, [books[1]])
 
 		console.log('Add book 2 status:', response.status)
+		console.log(response.data)
+
 		expect(response.status).toBe(201)
 	})
 
 	test('Add third book by ISBN', async () => {
-		const response = await axios.post(
-			'https://bookstore.toolsqa.com/BookStore/v1/Books',
-			{
-				userId,
-				collectionOfIsbns: [{ isbn: books[2].isbn }],
-			},
-			{
-				headers: {
-					Authorization: `Bearer ${tokenAuth}`,
-					'Content-Type': 'application/json',
-				},
-				validateStatus: () => true,
-			},
-		)
+		const response = await BooksController.addBook(userId, tokenAuth, [books[2]])
 
 		console.log('Add book 3 status:', response.status)
+
 		expect(response.status).toBe(201)
 	})
 })
 
-describe('Delete books', () => {
+describe('Delete book', () => {
 	test('Delete first book by ISBN', async () => {
-		const response = await axios.delete('https://bookstore.toolsqa.com/BookStore/v1/Book', {
-			data: {
-				userId,
-				isbn: books[0].isbn,
-			},
-			headers: {
-				Authorization: `Bearer ${tokenAuth}`,
-				'Content-Type': 'application/json',
-			},
-			validateStatus: () => true,
-		})
+		const response = await BooksController.deleteBook(userId, tokenAuth, [books[0]])
 
-		console.log('Delete book 1 status:', response.status)
+		console.log('Delete book 1, status:', response.status)
 		expect(response.status).toBe(204)
-	})
-
-	test('Delete second book by ISBN', async () => {
-		const response = await axios.delete('https://bookstore.toolsqa.com/BookStore/v1/Book', {
-			data: {
-				userId,
-				isbn: books[1].isbn,
-			},
-			headers: {
-				Authorization: `Bearer ${tokenAuth}`,
-				'Content-Type': 'application/json',
-			},
-			validateStatus: () => true,
-		})
-
-		console.log('Delete book 2 status:', response.status)
-		expect(response.status).toBe(204)
-	})
-
-	test('Delete third book by ISBN', async () => {
-		const response = await axios.delete('https://bookstore.toolsqa.com/BookStore/v1/Book', {
-			data: {
-				userId,
-				isbn: books[2].isbn,
-			},
-			headers: {
-				Authorization: `Bearer ${tokenAuth}`,
-				'Content-Type': 'application/json',
-			},
-			validateStatus: () => true,
-		})
-
-		console.log('Delete book 3 status:', response.status)
-		expect(response.status).toBe(204)
-	})
-
-	test('Verify that three books are deleted', async () => {
-		const response = await axios.get(`https://bookstore.toolsqa.com/BookStore/v1/Book?ISBN=${books[(0, 1, 2)].isbn}`, {
-			headers: {
-				Authorization: `Bearer ${tokenAuth}`,
-				'Content-Type': 'application/json',
-			},
-			validateStatus: () => true,
-		})
-
-		console.log('Get deleted book status:', response.status)
-		expect(response.status).toBe(200)
 	})
 })

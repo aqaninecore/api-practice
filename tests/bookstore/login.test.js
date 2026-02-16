@@ -1,14 +1,12 @@
 const axios = require('axios').default
 const { users } = require('../../test-data/users')
+const UserControllers = require('../../controllers/UserControllers')
 
 let token
 let userIdFix
 
 beforeAll(async () => {
-	const response = await axios.post('https://bookstore.toolsqa.com/Account/v1/GenerateToken', {
-		userName: users.user1.username,
-		password: users.user1.password,
-	})
+	const response = await UserControllers.generateToken(users.user1.username, users.user1.password)
 	token = response.data.token
 
 	console.log(token)
@@ -22,10 +20,7 @@ beforeAll(async () => {
 	expect(response.data.result).toBe('User authorized successfully.')
 	expect(response.data.status).toBe('Success')
 
-	const responseLogin = await axios.post('https://bookstore.toolsqa.com/Account/v1/Login', {
-		userName: users.user1.username,
-		password: users.user1.password,
-	})
+	const responseLogin = await UserControllers.login(users.user1.username, users.user1.password)
 	userIdFix = responseLogin.data.userId
 
 	console.log('User ID:', userIdFix)
@@ -37,23 +32,16 @@ beforeAll(async () => {
 
 describe('Login Area', () => {
 	test('Account authorized', async () => {
-		const response = await axios.post('https://bookstore.toolsqa.com/Account/v1/Authorized', {
-			userName: users.user1.username,
-			password: users.user1.password,
-		})
+		const response = await UserControllers.checkAuthorized(users.user1.username, users.user1.password)
+
+		console.log('Check authorized response:', response.data)
 
 		expect(response.status).toBe(200)
 		expect(response.data).toBe(true)
 	})
 
 	test('Get user info by ID', async () => {
-		const response = await axios.get(`https://bookstore.toolsqa.com/Account/v1/User/${userIdFix}`, {
-			headers: {
-				Authorization: `Bearer ${token}`,
-				'Content-Type': 'application/json',
-			},
-			validateStatus: () => true,
-		})
+		const response = await UserControllers.getUserInfoById(userIdFix, token)
 
 		const userInfo = response.data
 		console.log(userInfo)
